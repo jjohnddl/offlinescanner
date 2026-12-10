@@ -1,17 +1,32 @@
 // Offline Service Worker for OmniScan Offline PWA
-const CACHE_NAME = 'omniscan-offline-v1'
+// Strategy: precache the app shell + local OCR engine assets on install,
+// then cache-first with runtime caching so every asset fetched while online
+// is available offline afterwards.
+const CACHE_NAME = 'omniscan-offline-v2'
 
-const ASSETS_TO_CACHE = [
+const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json'
+  '/manifest.json',
+  '/favicon.svg',
+  // Local Tesseract OCR engine (no CDN dependencies)
+  '/vendor/tesseract/worker.min.js',
+  '/vendor/tesseract/tesseract-core-lstm.wasm.js',
+  '/vendor/tesseract/tesseract-core-lstm.wasm',
+  '/vendor/tessdata/eng.traineddata.gz'
 ]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE)
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      // Cache each asset individually so one missing file cannot fail the
+      // whole install (e.g. vendor assets before `npm run build`).
+      Promise.all(
+        PRECACHE_ASSETS.map((url) =>
+          cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined)
+        )
+      )
+    ).then(() => self.skipWaiting())
   )
 })
 
@@ -30,14 +45,31 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
+  const { request } = event
+  if (request.method !== 'GET') return
+
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse
       }
-      return fetch(event.request).catch(() => {
-        return caches.match('/index.html')
-      })
+      return fetch(request)
+        .then((response) => {
+          // Runtime-cache successful same-origin responses so they survive
+          // the next offline session (hashed JS/CSS, OCR assets, pdf worker).
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone()
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          }
+          return response
+        })
+        .catch(() => {
+          // Offline and not cached: navigations fall back to the app shell.
+          if (request.mode === 'navigate') {
+            return caches.match('/index.html').then((page) => page || Response.error())
+          }
+          return Response.error()
+        })
     })
   )
 })

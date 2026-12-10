@@ -18,7 +18,7 @@ export const OFFLINE_KNOWLEDGE: KnowledgeEntry[] = [
     category: 'Biology'
   },
   {
-    keywords: ['photosynthesis', 'plants', 'chlorophyll', 'sunlight', 'sugar', 'glucose'],
+    keywords: ['photosynthesis', 'plants', 'chlorophyll', 'sunlight', 'sugar', 'glucose', 'green', 'light', 'energy', 'transform'],
     questionPatterns: [/process.*plants.*(?:make|produce).*food/i, /pigment.*gives\s+plants.*green/i],
     directAnswer: 'Chlorophyll / Photosynthesis',
     explanation: 'Photosynthesis is the process by which green plants and certain other organisms transform light energy into chemical energy, utilizing chlorophyll located inside chloroplasts.',
@@ -255,7 +255,9 @@ export function queryOfflineKnowledge(query: string): { found: boolean; entry?: 
     for (const kw of item.keywords) {
       if (queryWords.includes(kw.toLowerCase())) {
         score += 2
-      } else if (cleanQuery.includes(kw.toLowerCase())) {
+      } else if (kw.length >= 2 && cleanQuery.includes(kw.toLowerCase())) {
+        // Substring fallback: ignore 1-char keywords (e.g. "c") that would
+        // false-positive on almost any query
         score += 1
       }
     }

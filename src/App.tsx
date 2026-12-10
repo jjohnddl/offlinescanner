@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Header } from './components/Header'
 import { ScannerPanel } from './components/ScannerPanel'
 import { AnsweringPanel } from './components/AnsweringPanel'
@@ -6,26 +6,25 @@ import { parseQuestionsFromText, type ParsedQuestion } from './services/question
 import { solveQuestion, type AnswerResult } from './services/answeringEngine'
 import { SAMPLE_DOCUMENTS, type SampleDoc } from './data/sampleDocuments'
 
-export function App() {
-  const [documentText, setDocumentText] = useState<string>('')
-  const [questions, setQuestions] = useState<ParsedQuestion[]>([])
-  const [solutions, setSolutions] = useState<AnswerResult[]>([])
-  const [isProcessing, setIsProcessing] = useState<boolean>(false)
+// Restore the last session (or the default sample) as the initial state so
+// there is no post-render setState dance.
+function getInitialDocumentText(): string {
+  try {
+    return localStorage.getItem('omniscan_last_text') || SAMPLE_DOCUMENTS[0].text
+  } catch {
+    return SAMPLE_DOCUMENTS[0].text
+  }
+}
 
-  // Load initial sample document on first start
-  useEffect(() => {
-    const savedText = localStorage.getItem('omniscan_last_text')
-    if (savedText) {
-      setDocumentText(savedText)
-      const parsed = parseQuestionsFromText(savedText)
-      setQuestions(parsed)
-      const solved = parsed.map(q => solveQuestion(q, savedText))
-      setSolutions(solved)
-    } else {
-      // Load math sample by default
-      loadSample(SAMPLE_DOCUMENTS[0])
-    }
-  }, [])
+export function App() {
+  const [documentText, setDocumentText] = useState<string>(getInitialDocumentText)
+  const [questions, setQuestions] = useState<ParsedQuestion[]>(() =>
+    parseQuestionsFromText(documentText)
+  )
+  const [solutions, setSolutions] = useState<AnswerResult[]>(() =>
+    questions.map(q => solveQuestion(q, documentText))
+  )
+  const [isProcessing, setIsProcessing] = useState<boolean>(false)
 
   // Auto-parse text when document text changes
   const handleTextExtracted = (text: string) => {

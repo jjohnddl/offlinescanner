@@ -73,6 +73,9 @@ export function answerQuestionFromDocument(question: string, documentText: strin
 
   for (let i = 0; i < sentences.length; i++) {
     const s = sentences[i]
+    // Never answer with a question — scanned docs often embed the questions
+    // themselves, which would otherwise win the similarity ranking
+    if (/\?\s*$/.test(s)) continue
     const sTokens = tokenize(s)
     if (sTokens.length === 0) continue
 
@@ -90,7 +93,6 @@ export function answerQuestionFromDocument(question: string, documentText: strin
     }
 
     // Boost score if question word patterns (who, when, where, how many) align with sentence entities
-    const lowerS = s.toLowerCase()
     const lowerQ = question.toLowerCase()
 
     if (lowerQ.includes('when') || lowerQ.includes('year') || lowerQ.includes('date')) {

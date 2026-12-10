@@ -1,23 +1,19 @@
 import React, { useState } from 'react'
 import {
   Sparkles,
-  HelpCircle,
-  CheckCircle2,
   Brain,
   Volume2,
   Copy,
   ChevronDown,
   ChevronUp,
-  Cpu,
   BookOpen,
   Calculator,
   Zap,
   Search,
-  Check,
-  AlertCircle
+  Check
 } from 'lucide-react'
-import { AnswerResult, answerCustomUserQuery } from '../services/answeringEngine'
-import { ParsedQuestion } from '../services/questionParser'
+import { answerCustomUserQuery, type AnswerResult } from '../services/answeringEngine'
+import type { ParsedQuestion } from '../services/questionParser'
 
 interface AnsweringPanelProps {
   questions: ParsedQuestion[]
