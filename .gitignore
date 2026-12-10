@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# OCR engine assets copied from node_modules by scripts/vendor-assets.mjs
+public/vendor
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

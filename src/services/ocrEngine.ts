@@ -2,8 +2,19 @@
 import { createWorker } from 'tesseract.js'
 import * as pdfjsLib from 'pdfjs-dist'
 
-// Set worker src for pdfjs-dist
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
+// Bundle the pdf.js worker locally (Vite emits it into dist/assets) so PDF
+// parsing never depends on a CDN and works fully offline.
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url
+).href
+
+// Same-origin OCR engine assets, copied from node_modules by scripts/vendor-assets.mjs
+const TESSERACT_LOCAL_PATHS = {
+  workerPath: '/vendor/tesseract/worker.min.js',
+  corePath: '/vendor/tesseract/tesseract-core-lstm.wasm.js',
+  langPath: '/vendor/tessdata'
+}
 
 export interface ProcessingProgress {
   status: string
@@ -50,6 +61,7 @@ export async function scanImageWithOCR(
     if (onProgress) onProgress({ status: 'Initializing offline OCR engine...', progress: 0.1 })
 
     const worker = await createWorker('eng', 1, {
+      ...TESSERACT_LOCAL_PATHS,
       logger: m => {
         if (onProgress && m.status) {
           const prog = m.progress ? Math.min(0.9, 0.2 + m.progress * 0.7) : 0.4

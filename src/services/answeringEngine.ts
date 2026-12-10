@@ -1,10 +1,10 @@
 // Master Offline Answering Engine
 // Solves math, multiple choice questions, facts, and document QA 100% offline
 
-import { solveMathQuestion, MathSolution } from './mathSolver'
-import { queryOfflineKnowledge, KnowledgeEntry } from './knowledgeBase'
-import { answerQuestionFromDocument, QAResult } from './extractiveQA'
-import { ParsedQuestion, ParsedOption } from './questionParser'
+import { solveMathQuestion } from './mathSolver'
+import { queryOfflineKnowledge } from './knowledgeBase'
+import { answerQuestionFromDocument } from './extractiveQA'
+import type { ParsedQuestion, ParsedOption } from './questionParser'
 
 export interface AnswerResult {
   questionId: string
@@ -105,7 +105,7 @@ export function solveQuestion(
 
   // STEP 4: Fallback Heuristic MCQ Solver
   if (q.hasOptions) {
-    const bestOpt = scoreOptionsAgainstContext(q.options, qText, fullDocumentText)
+      const bestOpt = scoreOptionsAgainstContext(q.options, fullDocumentText)
     if (bestOpt) {
       return {
         questionId: q.id,
@@ -183,7 +183,7 @@ function getOptionText(options: ParsedOption[], key: string): string {
 /**
  * Scores MCQ options based on document context co-occurrence
  */
-function scoreOptionsAgainstContext(options: ParsedOption[], question: string, docText: string): ParsedOption | null {
+function scoreOptionsAgainstContext(options: ParsedOption[], docText: string): ParsedOption | null {
   const lowerDoc = docText.toLowerCase()
   let bestOpt: ParsedOption | null = null
   let maxScore = -1

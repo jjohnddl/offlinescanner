@@ -1,20 +1,19 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
 import {
   Upload,
   Camera,
   Clipboard,
   FileCode,
-  Eye,
   Sliders,
   ScanText,
   Loader2,
   AlertCircle,
-  Check,
   FileCheck,
-  RefreshCw,
-  Image as ImageIcon
+  RefreshCw
 } from 'lucide-react'
-import { preprocessImageForOCR, scanImageWithOCR, parsePdfFile, ProcessingProgress } from '../services/ocrEngine'
+// Lazy-loaded so the heavy Tesseract/PDF.js engines are only fetched when a
+// file is actually scanned (keeps the initial bundle small).
+const loadOcrEngine = () => import('../services/ocrEngine')
 
 interface ScannerPanelProps {
   documentText: string
@@ -39,18 +38,11 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
   const [isCameraActive, setIsCameraActive] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-
-  // Stop camera when leaving camera tab
-  useEffect(() => {
-    if (activeTab !== 'camera' && isCameraActive) {
-      stopCamera()
-    }
-  }, [activeTab])
 
   // Start Camera
   const startCamera = async () => {
+    if (isCameraActive) return
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
@@ -75,6 +67,14 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     setIsCameraActive(false)
   }
 
+  // Switch input tabs, releasing the camera stream whenever we leave it
+  const switchTab = (tab: InputTab) => {
+    if (tab !== 'camera' && isCameraActive) {
+      stopCamera()
+    }
+    setActiveTab(tab)
+  }
+
   // Capture Snapshot from Camera
   const captureCameraSnapshot = () => {
     if (!videoRef.current) return
@@ -87,8 +87,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
       const dataUrl = canvas.toDataURL('image/png')
       setImagePreview(dataUrl)
-      stopCamera()
-      setActiveTab('upload')
+      switchTab('upload')
       runOCR(dataUrl)
     }
   }
@@ -107,12 +106,13 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
 
     if (file.type === 'application/pdf') {
       try {
+        const { parsePdfFile } = await loadOcrEngine()
         const text = await parsePdfFile(file, p => {
           setStatusMessage(p.status)
           setProgressVal(p.progress)
         })
         onTextExtracted(text)
-        setActiveTab('editor')
+        switchTab('editor')
         setImagePreview(null)
       } catch (err) {
         console.error(err)
@@ -126,7 +126,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       reader.onload = e => {
         const text = e.target?.result as string
         onTextExtracted(text || '')
-        setActiveTab('editor')
+        switchTab('editor')
         setImagePreview(null)
       }
       reader.readAsText(file)
@@ -148,6 +148,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
   const runOCR = async (imageSrc: string) => {
     onScanStart()
     try {
+      const { preprocessImageForOCR, scanImageWithOCR } = await loadOcrEngine()
       let finalSrc = imageSrc
       if (enhanceContrast) {
         setStatusMessage('Enhancing image contrast for OCR...')
@@ -164,7 +165,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
 
       if (extractedText) {
         onTextExtracted(extractedText)
-        setActiveTab('editor')
+        switchTab('editor')
       } else {
         setStatusMessage('No text recognized. Try adjusting photo lighting or text contrast.')
       }
@@ -188,7 +189,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     const pastedText = e.clipboardData.getData('text')
     if (pastedText) {
       onTextExtracted(pastedText)
-      setActiveTab('editor')
+      switchTab('editor')
     }
   }
 
@@ -199,7 +200,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       <div className="flex items-center justify-between bg-slate-950/60 border-b border-slate-800 p-2">
         <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
           <button
-            onClick={() => setActiveTab('upload')}
+            onClick={() => switchTab('upload')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === 'upload'
                 ? 'bg-cyan-500 text-white shadow-md shadow-cyan-500/20'
@@ -211,7 +212,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
           </button>
           <button
             onClick={() => {
-              setActiveTab('camera')
+              switchTab('camera')
               startCamera()
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
@@ -224,7 +225,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
             <span>Camera</span>
           </button>
           <button
-            onClick={() => setActiveTab('editor')}
+            onClick={() => switchTab('editor')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === 'editor'
                 ? 'bg-cyan-500 text-white shadow-md shadow-cyan-500/20'
